@@ -1,21 +1,33 @@
 #!/bin/bash
 
-DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+set -euo pipefail
 
-CONFIG_DIR=$HOME/.config/zsh
-STATE_DIR=$HOME/.local/state/zsh
+DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
+source "$DIR/lib/setup.sh"
 
-cat <<EOF > "$HOME/.zshenv"
+CONFIG_DIR="$HOME/.config/zsh"
+STATE_DIR="$HOME/.local/state/zsh"
+ZSHENV="$HOME/.zshenv"
+
+# Link first: this stops the script if a non-empty ~/.config/zsh is in the
+# way, before ~/.zshenv has been touched.
+link "$DIR/zsh" "$CONFIG_DIR"
+mkdir -p "$STATE_DIR"
+
+# Point zsh at $CONFIG_DIR from ~/.zshenv, keeping whatever else is in it.
+if ! grep -qsF "export ZDOTDIR=\"$CONFIG_DIR\"" "$ZSHENV"; then
+  # Start on a new line if the file doesn't end with one.
+  if [[ -s $ZSHENV && -n "$(tail -c 1 "$ZSHENV")" ]]; then
+    echo >> "$ZSHENV"
+  fi
+  cat <<ZSHENV_EOF >> "$ZSHENV"
 if [[ -d "$CONFIG_DIR" ]]; then
   export ZDOTDIR="$CONFIG_DIR"
 fi
-EOF
-
-if [ -d "$CONFIG_DIR" ] && [ ! -L "$CONFIG_DIR" ]; then
-  rmdir "$CONFIG_DIR" || exit 1
+ZSHENV_EOF
 fi
 
-mkdir -p "$(dirname "$CONFIG_DIR")"
-mkdir -p "$STATE_DIR"
-
-ln -nfs "$DIR/zsh" "$CONFIG_DIR"
+if [[ "$(basename -- "${SHELL:-}")" != zsh ]]; then
+  echo "note: your login shell is ${SHELL:-unknown}. To switch to zsh, run:"
+  echo "  chsh -s \"\$(command -v zsh)\""
+fi

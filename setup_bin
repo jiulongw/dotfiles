@@ -1,7 +1,10 @@
 #!/bin/bash
 
-DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+set -euo pipefail
 
-ln -fns $DIR/bin/deploy-canvas ~/.local/bin/deploy-canvas
-ln -fns $DIR/bin/commit-staged-changes ~/.local/bin/commit-staged-changes
-ln -fns $DIR/bin/prune-git-branches ~/.local/bin/prune-git-branches
+DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
+source "$DIR/lib/setup.sh"
+
+for script in "$DIR"/bin/*; do
+  link "$script" "$HOME/.local/bin/$(basename -- "$script")"
+done

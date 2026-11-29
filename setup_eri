@@ -1,5 +1,8 @@
 #!/bin/bash
 
-DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+set -euo pipefail
 
-ln -Fns $DIR/eri ~/.config/eri
+DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
+source "$DIR/lib/setup.sh"
+
+link "$DIR/eri" "$HOME/.config/eri"

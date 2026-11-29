@@ -1,6 +1,8 @@
 #!/bin/bash
 
-DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+set -euo pipefail
 
-CONFIG_DIR=$HOME/.config/nvim
-ln -Fns $DIR/nvim $CONFIG_DIR
+DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
+source "$DIR/lib/setup.sh"
+
+link "$DIR/nvim" "$HOME/.config/nvim"
