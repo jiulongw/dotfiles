@@ -5,4 +5,6 @@ export_if_exists STARSHIP_CONFIG "$ZDOTDIR/starship.toml"
 
 FUNCNEST=100
 
-eval "$(starship init zsh)"
+if which starship > /dev/null 2>&1; then
+  eval "$(starship init zsh)"
+fi

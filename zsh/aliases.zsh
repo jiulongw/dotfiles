@@ -1,17 +1,20 @@
-# Better ls
-alias ls="eza --icons=auto --hyperlink=auto"
+# Only when eza is installed, so plain ls keeps working without it
+if which eza > /dev/null 2>&1; then
+  # Better ls
+  alias ls="eza --icons=auto --hyperlink=auto"
 
-# Detailed listing
-alias ll="eza -lh --icons --git --hyperlink=auto"
+  # Detailed listing
+  alias ll="eza -lh --icons --git --hyperlink=auto"
 
-# Detailed listing including hidden files
-alias la="eza -lah --icons=auto --git --hyperlink=auto"
+  # Detailed listing including hidden files
+  alias la="eza -lah --icons=auto --git --hyperlink=auto"
 
-# Tree view
-alias tree="eza --tree --icons=auto --hyperlink=auto"
+  # Tree view
+  alias tree="eza --tree --icons=auto --hyperlink=auto"
 
-# Reuse ls completions for eza (avoids defining a separate completion function)
-compdef eza=ls
+  # Reuse ls completions for eza (avoids defining a separate completion function)
+  compdef eza=ls
+fi
 
 # Better cat
 # alias cat="bat"
