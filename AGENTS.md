@@ -12,23 +12,25 @@ Each `setup_<tool>` script symlinks part of the repo into place:
 
 | Script | Creates |
 |---|---|
-| `setup_zsh` | `~/.config/zsh` → `zsh/`, plus a `~/.zshenv` that sets `ZDOTDIR` to it |
+| `setup_zsh` | `~/.config/zsh` → `zsh/`, plus a `ZDOTDIR` export appended to `~/.zshenv` (other content kept) |
 | `setup_nvim` | `~/.config/nvim` → `nvim/` |
 | `setup_kitty` | `~/.config/kitty` → `kitty/` |
 | `setup_eri` | `~/.config/eri` → `eri/` |
 | `setup_tmux` | `~/.tmux.conf` and `~/.tmux.conf.local` → the repo files |
-| `setup_bin` | one link per script, `bin/<name>` → `~/.local/bin/<name>` |
+| `setup_bin` | `~/.local/bin/<name>` → `bin/<name>` for every file in `bin/` |
 
 What follows from this:
 - Edits in the repo take effect immediately. There is nothing to deploy.
 - Tools write runtime state into the repo through these links. `.gitignore` covers zsh's (`zsh/plugins/`, `zsh/.zsh_sessions/`, `zsh/local.zsh`). lazy.nvim rewrites `nvim/lazy-lock.json` when plugins are installed or updated, and that file is committed on purpose.
-- `setup_bin` links scripts one at a time, so a new script in `bin/` also needs a line in `setup_bin`.
+- Every setup script links through `link` in `lib/setup.sh`. It uses `ln -sfn`, which behaves the same with BSD and GNU `ln`, creates missing parent directories, and stops rather than replace a non-empty directory. Use it for any new setup script. Don't use `ln -F`: it means something different in GNU `ln`, which broke these scripts on Linux before.
+- `setup_bin` links every file in `bin/`, so a new script there needs no extra setup line.
 
 ## Checking changes
 
 There are no tests. These checks are useful:
-- `zsh -n zsh/<file>.zsh` and `bash -n bin/<script>`: syntax check.
-- `zsh -i -c exit`: start an interactive shell through the real config to catch runtime errors.
+- `zsh -n zsh/<file>.zsh` and `bash -n setup_<tool>` (or `bin/<script>`): syntax check.
+- `zsh -i -c exit`: start an interactive shell through the real config to catch runtime errors. Without a terminal attached it prints `can't change option: zle`; that line is expected.
+- `HOME="$(mktemp -d)" ./setup_<tool>`: run a setup script against a throwaway home directory instead of the real one.
 - `nvim --headless +qa`: load the Neovim config. Errors print to stderr.
 - `kitty --debug-config`: print the effective kitty config.
 

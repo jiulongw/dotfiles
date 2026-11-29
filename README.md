@@ -12,7 +12,7 @@ scripts. It runs on macOS and Linux, including Raspberry Pi.
 | `nvim/` | Neovim and Neovide |
 | `kitty/` | kitty terminal |
 | `.tmux.conf`, `.tmux.conf.local` | tmux, using [Oh my tmux](https://github.com/gpakosz/.tmux) |
-| `tmux-256color.terminfo` | a terminfo entry based on `screen-256color` that adds italics |
+| `tmux-256color.terminfo` | a fallback `tmux-256color` terminfo entry for systems that don't ship one |
 | `eri/` | Eri, a macOS link router that picks a browser per URL |
 | `bin/` | helper scripts |
 
@@ -24,38 +24,65 @@ effect without reinstalling.
 
 | Script | Creates |
 |---|---|
-| `./setup_zsh` | `~/.config/zsh` → `zsh/`, and writes `~/.zshenv` to set `ZDOTDIR` |
+| `./setup_zsh` | `~/.config/zsh` → `zsh/`, and adds a `ZDOTDIR` setting to `~/.zshenv` |
 | `./setup_nvim` | `~/.config/nvim` → `nvim/` |
 | `./setup_kitty` | `~/.config/kitty` → `kitty/` |
 | `./setup_tmux` | `~/.tmux.conf` and `~/.tmux.conf.local` |
 | `./setup_eri` | `~/.config/eri` → `eri/` |
-| `./setup_bin` | links each script in `bin/` into `~/.local/bin` |
+| `./setup_bin` | links every script in `bin/` into `~/.local/bin` |
 
-The scripts overwrite existing files and links at those paths, and
-`setup_zsh` replaces `~/.zshenv`, so back up anything you want to keep first.
-If one of the target directories already exists as a real directory, move it
-out of the way before running the script. `setup_bin` expects `~/.local/bin`
-to exist.
+The scripts behave the same on macOS and Linux, can run in any order, and are
+safe to run again. They create missing parent directories such as `~/.config`.
+They replace any file or link already at a target path, so back up anything
+you want to keep first. If a non-empty directory is in the way, the script
+stops there and leaves it alone; move it aside and run the script again.
+`setup_zsh` adds its `ZDOTDIR` setting to `~/.zshenv` and keeps everything
+else in that file.
 
-For italics in tmux, install the terminfo entry with
-`tic tmux-256color.terminfo`.
+Oh my tmux uses the system's `tmux-256color` terminfo entry when there is one,
+and that entry is what gives tmux italics. macOS ships it. On Linux, check
+with `infocmp tmux-256color`, and only if it is missing install the repo's
+fallback with `tic tmux-256color.terminfo`. Where the system already has the
+entry, the fallback is less complete but would take priority over it.
 
 ### Tools the configs expect
 
 - Shell: zsh, git, [starship](https://starship.rs), fzf, fd, bat, eza,
   ripgrep, zoxide
-- Editor: Neovim (and optionally Neovide)
+- Editor: Neovim 0.11 or later (and optionally Neovide)
 - Terminal: kitty, tmux
 - Font: Iosevka Nerd Font Mono
 - Scripts: [uv](https://docs.astral.sh/uv/) for `deploy-canvas` and the
   [Codex CLI](https://github.com/openai/codex) for the git helpers
+
+The shell still starts if starship, eza, fzf or zoxide is missing; it just
+goes without them.
+
+### On Linux
+
+- Debian, Ubuntu and Raspberry Pi OS install fd as `fdfind` and bat as
+  `batcat`. The zsh config calls them `fd` and `bat`, so link them under
+  those names:
+
+  ```sh
+  sudo ln -s "$(command -v fdfind)" /usr/local/bin/fd
+  sudo ln -s "$(command -v batcat)" /usr/local/bin/bat
+  ```
+
+- Debian's Neovim package is older than 0.11, so install an official release
+  instead. Unpack the tarball into `/opt`, for example
+  `sudo tar -C /opt -xzf nvim-linux-x86_64.tar.gz`. That creates
+  `/opt/nvim-linux-x86_64` (or `/opt/nvim-linux-arm64` on arm64), and the zsh
+  config puts either one ahead of the system Neovim on `PATH`.
+- Make zsh your login shell with `chsh -s "$(command -v zsh)"`. `setup_zsh`
+  reminds you if it isn't.
 
 ## zsh
 
 - `.zshrc` sets up history, completion and `PATH`, then sources the modules in
   this order:
   - `fzf.zsh`: fzf uses fd for file lists and shows bat previews.
-  - `aliases.zsh`: eza in place of `ls`, git shortcuts, kitty kittens, and
+  - `aliases.zsh`: eza in place of `ls` when it is installed, git shortcuts, kitty kittens, and
     `rg` with kitty hyperlinks.
   - `bindings.zsh`: vi mode, prefix history search on Up/Down, fzf on
     `Ctrl+R` and `Ctrl+F`.
