@@ -45,7 +45,7 @@ vim.opt.listchars = "tab:▸ ,trail:·,eol:¬,nbsp:+"
 vim.opt.list = true
 
 vim.opt.scrolloff = 6
-vim.opt.signcolumn = yes
+vim.opt.signcolumn = "yes"
 
 vim.opt.updatetime = 600
 
