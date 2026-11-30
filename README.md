@@ -15,6 +15,7 @@ scripts. It runs on macOS and Linux, including Raspberry Pi.
 | `tmux-256color.terminfo` | a fallback `tmux-256color` terminfo entry for systems that don't ship one |
 | `eri/` | Eri, a macOS link router that picks a browser per URL |
 | `bin/` | helper scripts |
+| `claude/` | Claude Code status line, shared settings and personal skills |
 
 ## Install
 
@@ -30,6 +31,7 @@ effect without reinstalling.
 | `./setup_tmux` | `~/.tmux.conf` and `~/.tmux.conf.local` |
 | `./setup_eri` | `~/.config/eri` → `eri/` |
 | `./setup_bin` | links every script in `bin/` into `~/.local/bin` |
+| `./setup_claude` | `~/.claude/statusline-command.sh` and one link per skill in `~/.claude/skills/`, then merges the shared settings into `~/.claude/settings.json` |
 
 The scripts behave the same on macOS and Linux, can run in any order, and are
 safe to run again. They create missing parent directories such as `~/.config`.
@@ -54,6 +56,8 @@ entry, the fallback is less complete but would take priority over it.
 - Font: Iosevka Nerd Font Mono
 - Scripts: [uv](https://docs.astral.sh/uv/) for `deploy-canvas` and the
   [Codex CLI](https://github.com/openai/codex) for the git helpers
+- Claude Code: jq for `setup_claude` and the status line, the GitHub CLI
+  (`gh`) for `squash-merge-pr`, and the Codex CLI for `codex-review-loop`
 
 The shell still starts if starship, eza, fzf or zoxide is missing; it just
 goes without them.
@@ -134,6 +138,28 @@ copied text goes to the system clipboard.
 `eri/config.toml` sends links to a browser or Chrome profile. Rules are
 checked top to bottom and the first match wins. Links that match no rule open
 in Chrome.
+
+## Claude Code
+
+- `settings.json` holds only the settings every machine should share, which
+  for now is just the status line. `setup_claude` merges it into
+  `~/.claude/settings.json` with jq instead of linking the file. Settings that
+  Claude Code changes often, such as the model, effort level and plugins, and
+  anything work-specific stay in each machine's own file. Objects merge key by
+  key, and the repo's values win. To share another setting, add it here and run
+  `./setup_claude` again.
+- `statusline-command.sh` shows the directory, git branch and state, model,
+  context used, and 5-hour and weekly usage. It needs jq and a Nerd Font.
+- `skills/` holds personal skills:
+  - `codex-review-loop`: has Codex review the current branch, fixes what holds
+    up, and repeats until Codex finds nothing new.
+  - `squash-merge-pr`: squash-merges a GitHub pull request under a commit
+    message written for it.
+- `setup_claude` links each skill separately, because `~/.claude/skills` also
+  holds skills that Claude Code syncs from your account. To add a skill, create
+  `claude/skills/<name>/SKILL.md` and run `./setup_claude` again.
+- Everything else in `~/.claude`, such as sessions, history, plugins and
+  caches, belongs to each machine and stays out of the repo.
 
 ## Scripts
 

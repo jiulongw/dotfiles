@@ -1,0 +1,44 @@
+#!/bin/bash
+
+set -euo pipefail
+
+DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
+source "$DIR/lib/setup.sh"
+
+CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+SETTINGS="$CLAUDE_DIR/settings.json"
+REPO_SETTINGS="$DIR/claude/settings.json"
+
+link "$DIR/claude/statusline-command.sh" "$CLAUDE_DIR/statusline-command.sh"
+
+# Link each skill on its own rather than the whole skills directory, which
+# also holds skills Claude Code syncs from your account (skills/synced).
+for skill in "$DIR"/claude/skills/*/; do
+  skill="${skill%/}"
+  link "$skill" "$CLAUDE_DIR/skills/$(basename -- "$skill")"
+done
+
+# Merge the repo's settings into this machine's settings.json instead of
+# linking it, so settings that change often or are machine-specific stay out
+# of the repo. Objects merge key by key, and the repo's values win.
+if ! command -v jq >/dev/null 2>&1; then
+  echo "error: jq is required to update $SETTINGS. Install it and run this again." >&2
+  exit 1
+fi
+
+tmp="$(mktemp "$SETTINGS.XXXXXX")"
+trap 'rm -f -- "$tmp"' EXIT
+
+if [[ -s $SETTINGS ]]; then
+  jq --slurpfile repo "$REPO_SETTINGS" '. * $repo[0]' "$SETTINGS" > "$tmp"
+else
+  jq . "$REPO_SETTINGS" > "$tmp"
+fi
+
+if [[ -s $SETTINGS && ! -L $SETTINGS ]] \
+  && jq -e --slurpfile merged "$tmp" '. == $merged[0]' "$SETTINGS" > /dev/null; then
+  echo "$SETTINGS already has the repo's settings."
+else
+  mv -f -- "$tmp" "$SETTINGS"
+  echo "Updated $SETTINGS."
+fi

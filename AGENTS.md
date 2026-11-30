@@ -18,6 +18,7 @@ Each `setup_<tool>` script symlinks part of the repo into place:
 | `setup_eri` | `~/.config/eri` → `eri/` |
 | `setup_tmux` | `~/.tmux.conf` and `~/.tmux.conf.local` → the repo files |
 | `setup_bin` | `~/.local/bin/<name>` → `bin/<name>` for every file in `bin/` |
+| `setup_claude` | `~/.claude/statusline-command.sh` → `claude/` and `~/.claude/skills/<name>` → `claude/skills/<name>` for each skill. It merges `claude/settings.json` into `~/.claude/settings.json` rather than linking it |
 
 What follows from this:
 - Edits in the repo take effect immediately. There is nothing to deploy.
@@ -55,6 +56,14 @@ There are no tests. These checks are useful:
 - kitty reads `dark-theme.auto.conf` and `light-theme.auto.conf` (Catppuccin Mocha and Latte) and `open-actions.conf` by file name. `kitty.conf` does not include them. `open-actions.conf` opens `file://…#<line>` hyperlinks in an nvim overlay at that line. `rg` produces those links because `aliases.zsh` aliases it with `--hyperlink-format=kitty`.
 - tmux: `.tmux.conf` is the upstream Oh my tmux file, and it says not to modify it. Put customizations in `.tmux.conf.local`. The prefix there is `C-a`.
 - Eri: `eri/config.toml` routes URLs to a browser or Chrome profile. The first matching rule wins.
+
+## Claude Code (`claude/`)
+
+- `claude/` is the user's own Claude Code configuration, which `setup_claude` links into `~/.claude`. It is separate from the root `AGENTS.md` and `CLAUDE.md`, which guide agents working on this repo.
+- `~/.claude/settings.json` is deliberately not a link. Claude Code rewrites it often (`/model`, `/effort`, plugin toggles), and it can hold work-specific values. `claude/settings.json` contains only the settings to share across machines, currently just `statusLine`. `setup_claude` merges it in with `jq '. * $repo'`, so objects merge key by key and the repo's values win. The script only rewrites the file when the merge changes something. Keep machine-specific or frequently changing settings out of `claude/settings.json`.
+- Skills are linked one at a time because `~/.claude/skills/` also contains `synced/`, which Claude Code manages. A new skill goes in `claude/skills/<name>/SKILL.md`, followed by `./setup_claude`.
+- Leave the rest of `~/.claude` out of the repo: sessions, history, plugins, caches and `.claude.json` are per-machine state.
+- To test `setup_claude` safely, point it at a throwaway directory with `CLAUDE_CONFIG_DIR`, which it honors.
 
 ## Helper scripts (`bin/`)
 
