@@ -53,7 +53,9 @@ entry, the fallback is less complete but would take priority over it.
   ripgrep, zoxide
 - Editor: Neovim 0.11 or later (and optionally Neovide)
 - Terminal: kitty, tmux
-- Font: Iosevka Nerd Font Mono
+- kitty uses Iosevka for text and `Symbols Nerd Font` for icons. On macOS,
+  install the icon font with `brew install --cask font-symbols-only-nerd-font`.
+- Neovide uses Iosevka Nerd Font Mono.
 - Scripts: [uv](https://docs.astral.sh/uv/) for `deploy-canvas` and the
   [Codex CLI](https://github.com/openai/codex) for the git helpers
 - Claude Code: jq for `setup_claude` and the status line, the GitHub CLI
@@ -118,8 +120,12 @@ goes without them.
 
 ## kitty
 
-- Iosevka Nerd Font Mono at 17pt, with a slightly transparent, blurred
-  background and the tab bar at the top.
+- Iosevka at 16pt, with a slightly transparent, blurred background and the tab
+  bar at the top.
+- `symbol_map` selects the regular `Symbols Nerd Font` face. Its icons are
+  typically about 1.5 characters wide, leaving a visible gap before the next
+  character when an icon is followed by a space. With kitty’s bundled
+  `Symbols Nerd Font Mono`, that gap looks too tight in this setup.
 - The color theme follows the system appearance: Catppuccin Mocha in dark mode
   and Latte in light mode (`dark-theme.auto.conf` and `light-theme.auto.conf`).
 - `open-actions.conf` makes file links with a line number, such as those from
