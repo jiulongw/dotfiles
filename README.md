@@ -38,8 +38,8 @@ safe to run again. They create missing parent directories such as `~/.config`.
 They replace any file or link already at a target path, so back up anything
 you want to keep first. If a non-empty directory is in the way, the script
 stops there and leaves it alone; move it aside and run the script again.
-`setup_zsh` adds its `ZDOTDIR` setting to `~/.zshenv` and keeps everything
-else in that file.
+`setup_zsh` adds its `ZDOTDIR` setting to `~/.zshenv` and sources
+`~/.config/zsh/.zshenv` from there. It preserves existing content.
 
 Oh my tmux uses the system's `tmux-256color` terminfo entry when there is one,
 and that entry is what gives tmux italics. macOS ships it. On Linux, check

@@ -27,6 +27,13 @@ fi
 ZSHENV_EOF
 fi
 
+# Changing ZDOTDIR affects later startup files. Load the repo's .zshenv here
+# too, including on installs that already have the ZDOTDIR block above.
+load_zshenv="[[ -r \"$CONFIG_DIR/.zshenv\" ]] && source \"$CONFIG_DIR/.zshenv\""
+if ! grep -qxF "$load_zshenv" "$ZSHENV"; then
+  printf '\n%s\n' "$load_zshenv" >> "$ZSHENV"
+fi
+
 if [[ "$(basename -- "${SHELL:-}")" != zsh ]]; then
   echo "note: your login shell is ${SHELL:-unknown}. To switch to zsh, run:"
   echo "  chsh -s \"\$(command -v zsh)\""

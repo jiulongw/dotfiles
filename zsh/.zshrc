@@ -1,8 +1,6 @@
 ZSH_STATE_DIR="$HOME/.local/state/zsh"
-ZSH_CACHE_DIR="$HOME/.cache/zsh"
 
 mkdir -p "$ZSH_STATE_DIR"
-mkdir -p "$ZSH_CACHE_DIR"
 
 typeset -aU path
 
@@ -41,9 +39,7 @@ export GPG_TTY=$TTY
 # Load completion system
 autoload -Uz compinit
 
-# Initialize completion with cached metadata file
-# (dir must exist, otherwise the dump is never written and compinit rescans every startup)
-compinit -d "$ZSH_CACHE_DIR/zcompdump"
+compinit -d "$ZSH_COMPDUMP"
 
 # Include dotfiles in completion without having to type the leading "."
 _comp_options+=(globdots)
