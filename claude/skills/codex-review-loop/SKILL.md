@@ -68,7 +68,7 @@ Open the cited code and trace the scenario yourself before you accept it. Sort e
 
 When codex declines a push-back and gives a concrete scenario, re-check honestly. In past runs it was sometimes right, for example about a narrow window that a one-line guard closed.
 
-Then put the round's fixes in **one commit** (`fix: review round N`, following the repo's commit style). Re-run the project's checks and the affected tests. Run the full suite again only if the fixes touched shared behaviour. Push only if the branch already tracks a remote or the user said to.
+Then put the round's fixes in **one commit** (`fix: review round N`, following the repo's commit style). Re-run the project's checks and the affected tests. Run the full suite again only if the fixes touched shared behaviour. **Do not push the commit.** Every push to a PR runs the full CI suite, and codex reviews the local branch, so it doesn't need the push. Keep each round's commit local and push them all once, after the loop ends (see "After the loop").
 
 ## Rounds 2+: the verify prompt
 
@@ -104,12 +104,19 @@ Stop when any of these happens:
 - **The round limit is reached** (default: 3 verify rounds). Stop and ask the user whether to continue. List what is still open and how serious each item is.
 - **A finding needs a decision only the user can make**, such as changing an owner's decision or the scope. Ask the user. If the rest of the loop doesn't depend on that finding, keep going.
 
+## After the loop: push once
+
+Push only when the loop is over: codex has signed off, or you stopped and the user doesn't want more rounds. Then push all the rounds' commits in one push, so CI runs once instead of once per round. Push only if the branch already tracks a remote or the user said to.
+
+While you wait for the user's answer at the round limit or on a decision only they can make, don't push: the loop isn't over. Push mid-loop only if the user asks for it.
+
 ## Report
 
 Give the user, and the PR description if one exists:
 
 - **Rounds:** how many, with findings per round, and codex's final verdict quoted.
 - **Fixed:** each item, plus the commit sha for each round.
+- **Push:** whether the commits were pushed, and to which branch. If not, say why.
 - **Pushed back on:** each item, and whether codex accepted.
 - **Recorded as tech debt:** each item, and where it is recorded.
 - **Not verified:** behaviour no local test can show, such as a runtime's real semantics or an external service. Codex often cites documentation for those, so say it was cited, not tested.
