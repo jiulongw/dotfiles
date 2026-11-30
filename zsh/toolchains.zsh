@@ -1,9 +1,6 @@
 export_if_exists GOPATH "$HOME/go"
-append_path "$GOPATH/bin"
-append_path "/usr/local/go/bin"
 
 source_if_exists "$HOME/.cargo/env"
-append_path "$HOME/.cargo/bin"
 
 export_if_exists ANDROID_HOME "$HOME/Library/Android/sdk"
 export_if_exists ANDROID_HOME "$HOME/android/sdk"

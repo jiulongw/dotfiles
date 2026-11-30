@@ -98,6 +98,9 @@ prepend_path "$HOME/.local/bin"
 prepend_path "/opt/homebrew/bin"
 prepend_path "/opt/nvim-linux-arm64/bin"
 prepend_path "/opt/nvim-linux-x86_64/bin"
+append_path "$HOME/.cargo/bin"
+append_path "$HOME/go/bin"
+append_path "/usr/local/go/bin"
 
 # =========================================================
 # Smart directory navigation
