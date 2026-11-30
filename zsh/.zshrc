@@ -36,10 +36,11 @@ export GPG_TTY=$TTY
 # Completion
 # =========================================================
 
-# Load completion system
+# Codex also sources this file from a noninteractive shell.
+ZSH_CACHE_DIR="$HOME/.cache/zsh"
+mkdir -p "$ZSH_CACHE_DIR"
 autoload -Uz compinit
-
-compinit -d "$ZSH_COMPDUMP"
+compinit -d "$ZSH_CACHE_DIR/zcompdump"
 
 # Include dotfiles in completion without having to type the leading "."
 _comp_options+=(globdots)
