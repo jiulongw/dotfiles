@@ -1,7 +1,7 @@
 ---
 name: codex-review-loop
-description: Have OpenAI's codex CLI review the current branch against its base, then verify every finding, fix the well-scoped ones, push back on nits, record design changes as tech debt, and have codex re-verify the fixes in the same codex session. Repeat until it finds nothing new, stopping after about 3 rounds. Use when the user asks for a codex review, a "second opinion from codex", or to "run the codex review loop" on a branch or PR.
-argument-hint: "[model=gpt-6.2-sol] [effort=high] [base=origin/main] [rounds=3] [extra context]"
+description: Have OpenAI's codex CLI review the current branch against its base, then verify every finding, fix the well-scoped ones, push back on nits, record design changes as tech debt, and have codex re-verify the fixes in the same codex session. Repeat until it finds nothing new, stopping after about 6 rounds. Use when the user asks for a codex review, a "second opinion from codex", or to "run the codex review loop" on a branch or PR.
+argument-hint: "[model=gpt-6.2-sol] [effort=high] [base=origin/main] [rounds=6] [extra context]"
 ---
 
 # Codex review loop
@@ -15,7 +15,7 @@ Codex reviews the branch read-only. You check every finding yourself and fix the
 | model | `gpt-6.2-sol` | "Sol 6.2" means this model |
 | effort | `high` | passed as `-c model_reasoning_effort='"high"'` |
 | base | the PR's base branch, else `origin/main` | run `git fetch origin` first so the base is current |
-| rounds | 3 verify rounds after the first review | then stop and ask the user |
+| rounds | 6 verify rounds after the first review | then stop and ask the user |
 
 ## Before the first round
 
@@ -101,7 +101,7 @@ Stop when any of these happens:
 
 - **Codex verifies every fix and reports no new P1/P2** (for example, "Ready to ship"). You're done.
 - **Only nits are left, or findings swing back and forth** between rounds. Stop and give your reasons.
-- **The round limit is reached** (default: 3 verify rounds). Stop and ask the user whether to continue. List what is still open and how serious each item is.
+- **The round limit is reached** (default: 6 verify rounds). Stop and ask the user whether to continue. List what is still open and how serious each item is.
 - **A finding needs a decision only the user can make**, such as changing an owner's decision or the scope. Ask the user. If the rest of the loop doesn't depend on that finding, keep going.
 
 ## After the loop: push once
