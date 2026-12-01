@@ -32,10 +32,15 @@ alias rg="rg --hyperlink-format=kitty"
 # Kittens
 # =========================================================
 
-alias kssh="kitten ssh"
-alias icat="kitten icat"
-alias kpbcopy="kitten clipboard"
-alias kpbpaste="kitten clipboard -g"
+if [[ -n ${KITTY_WINDOW_ID:-} ]]; then
+  alias kssh="kitten ssh"
+  alias icat="kitten icat"
+  alias kpbcopy="kitten clipboard"
+  alias kpbpaste="kitten clipboard -g"
+
+  alias -g C="| kitten clipboard"  # copy to clipboard. e.g. cat foo.txt C
+  alias -g P="kitten clipboard -g"  # paste from clipboard. e.g. P > foo.txt
+fi
 
 # =========================================================
 # Editor
@@ -58,10 +63,3 @@ alias gl="git pull"
 alias glog="git log --oneline"
 alias gp="git push"
 alias gst="git status"
-
-# =========================================================
-# Globals
-# =========================================================
-
-alias -g C="| kitten clipboard"  # copy to clipboard. e.g. cat foo.txt C
-alias -g P="kitten clipboard -g"  # paste from clipboard. e.g. P > foo.txt
