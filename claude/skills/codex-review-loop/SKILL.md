@@ -1,12 +1,23 @@
 ---
 name: codex-review-loop
-description: Have OpenAI's codex CLI review the current branch against its base, then verify every finding, fix the well-scoped ones, push back on nits, record design changes as tech debt, and have codex re-verify the fixes in the same codex session. Repeat until it finds nothing new, stopping after about 6 rounds. Use when the user asks for a codex review, a "second opinion from codex", or to "run the codex review loop" on a branch or PR.
+description: Have OpenAI's codex CLI review the current branch against its base, then verify every finding, fix the ones worth fixing, push back on nits, record rare cases and design changes as debt, and have codex verify the fixes in the same codex session. The loop ends when no serious finding is new, usually after two or three verify rounds, with a hard stop at 6. Use when the user asks for a codex review, a "second opinion from codex", or to "run the codex review loop" on a branch or PR.
 argument-hint: "[model=gpt-6.2-sol] [effort=high] [base=origin/main] [rounds=6] [extra context]"
 ---
 
 # Codex review loop
 
-Codex reviews the branch read-only. You check every finding yourself and fix the real ones. Codex then verifies those fixes in the same session, so it keeps its numbering and context. Codex is a reviewer, not an authority. A finding is real only after you have checked it against the code.
+Codex reviews the branch read-only. You check every finding yourself and fix the ones worth fixing. Codex then verifies those fixes in the same session, so it keeps its numbering and context. Codex is a reviewer, not an authority. A finding is real only after you have checked it against the code, and a real finding is not always worth a fix.
+
+## How the loop converges
+
+The first review finds most of what matters. In past runs it produced more findings than all later rounds together, and nearly every P1. Later rounds found rarer and rarer cases, and the fixes for those created new findings, so loops ran to the limit without codex ever signing off.
+
+So the rounds are not equal:
+
+- **Round 1 is the review.** Broad, the whole branch.
+- **Verify rounds check the fixes.** They read the fix commits, not the branch again, and may raise only a new P1 or something a fix broke.
+- **The loop ends on seriousness, not on silence.** A reviewer asked "anything else?" always has something. Stop when a round raises no new P1 and leaves no P1 unfixed (see "When to stop").
+- **Rare and low-impact is recorded, not fixed.** Each fix adds code for the next round to find fault with.
 
 ## Defaults (override from `$ARGUMENTS`)
 
@@ -15,7 +26,7 @@ Codex reviews the branch read-only. You check every finding yourself and fix the
 | model | `gpt-6.2-sol` | "Sol 6.2" means this model |
 | effort | `high` | passed as `-c model_reasoning_effort='"high"'` |
 | base | the PR's base branch, else `origin/main` | run `git fetch origin` first so the base is current |
-| rounds | 6 verify rounds after the first review | then stop and ask the user |
+| rounds | at most 6 verify rounds after the first review | a backstop, not a target: most loops should end after 2 or 3 (see "When to stop"). At the limit, stop and ask the user |
 
 ## Before the first round
 
@@ -42,10 +53,18 @@ Key files: <paths, with the functions that matter>. Tests: <paths>. Docs/contrac
 - <Design choices, each with its one-line reason.>
 - Out of scope: <the later work, known debt>.
 
-## What I want from you
-Correctness bugs, concurrency/ordering/durability holes (<platform-specific: e.g. alarm semantics, eviction, crash between steps, races>), broken guarantees, places where <the contract doc> promises something the code does not do, and test gaps that hide a real bug. Skip style nits.
+## Who uses this, and what a failure costs
+<Who runs this code today (internal testers, staging only, paying customers), how many, and what the worst outcome of a bug here is. One or two lines. Rate severity against this, not against an ideal system.>
 
-Output: a numbered list of findings, each with severity (P1 = real bug / broken promise, P2 = likely bug or misleading contract, P3 = minor), `file:line`, the concrete scenario that breaks, and a suggested fix. If you find nothing at a severity, say so. End with a one-line verdict.
+## What I want from you
+Correctness bugs, concurrency/ordering/durability holes (<platform-specific: e.g. alarm semantics, eviction, crash between steps, races>), broken guarantees, places where <the contract doc> promises something the code does not do, and test gaps that hide a real bug. Skip style nits. Findings that share a root cause are one finding: name the cause and list the places.
+
+Severity is likelihood and impact together:
+- P1: someone hits it in ordinary use, or it loses data, leaks something private or breaks a security rule however rarely it happens.
+- P2: real, but it needs an uncommon sequence of steps, or it is a contract that promises more than the code does.
+- P3: needs exact timing or a rare coincidence and heals by itself (a reload, the next read), or is minor.
+
+Output: a numbered list of findings, most severe first. For each: severity, `file:line`, the trigger (what a person or the system has to do, step by step), how often that happens, what goes wrong and whether it recovers, and a suggested fix. If you find nothing at a severity, say so. End with a one-line verdict.
 ```
 
 Run it **in the background** (`run_in_background: true`). A high-effort review takes about 4–10 minutes. Wait for the completion notification; do not poll.
@@ -59,14 +78,17 @@ codex exec -m <model> -c model_reasoning_effort='"<effort>"' -s read-only -C "<r
 
 ## Triage every finding
 
-Open the cited code and trace the scenario yourself before you accept it. Sort each finding into one of these:
+Open the cited code and trace the scenario yourself before you accept it. Judge the severity yourself too: codex's label is a claim, and you may move a finding down when its trigger is rarer or its outcome milder than codex said. Sort each finding into one of these:
 
-- **Real and well-scoped.** Fix it. Add a test that reproduces the scenario. Revert the fix once and check that the test fails, then restore the fix. Mention that mutation check to codex: it is evidence codex cannot produce itself.
-- **Real, but it needs a design or architecture change.** Do not fix it now. Record it as tech debt where the project keeps such notes: the PR description, an ADR's "not built" section, or a TODO the repo's conventions allow. Say where you recorded it. Ask the user if there is no obvious place.
+- **Real and worth fixing.** Every P1, and a P2 or P3 whose fix is small: a guard, a predicate, a few lines in the function already there. Fix it. Add a test that reproduces the scenario. Revert the fix once and check that the test fails, then restore the fix. Mention that mutation check to codex: it is evidence codex cannot produce itself.
+- **Real, but rare and mild.** A P2 or P3 whose fix would need more than a small change. Do not fix it. Record it as a known limitation where the project keeps such notes, with the trigger and what the person sees, and tell codex it is recorded, not fixed. A narrow race that a reload heals does not earn a new mechanism.
+- **Real, but it needs a design or architecture change.** A fix that adds a mechanism (a table, a queue, a lease, a cache watcher, a second code path) is a design change, whatever its size. Do not make it inside the loop. Record it as tech debt where the project keeps such notes: the PR description, an ADR's "not built" section, or a TODO the repo's conventions allow. Say where you recorded it. If it is a P1, stop and ask the user: that is theirs to decide.
 - **Real, but only the docs or contract overstate it.** Fix the words so they promise exactly what the code does. Codex often found that a contract was too strong rather than that the code was wrong.
 - **Not real, or a nit.** Push back with the concrete reason: the invariant that rules it out, the decision it contradicts, or why it doesn't matter. Don't change code to placate a reviewer.
 
 When codex declines a push-back and gives a concrete scenario, re-check honestly. In past runs it was sometimes right, for example about a narrow window that a one-line guard closed.
+
+**Fix the cause, not the case.** In past runs many of a round's fixes came back as "partly fixed", because the fix closed the path codex named and left its siblings (about half in the worst rounds). Before you commit a fix, say in a sentence what must always be true (the invariant), find every path that could break it, and make it hold in one place: a single statement, one shared function. Then read your own fix as a reviewer would. A fix that needed a second attempt is a sign it should have been smaller or elsewhere.
 
 Then put the round's fixes in **one commit** (`fix: review round N`, following the repo's commit style). Re-run the project's checks and the affected tests. Run the full suite again only if the fixes touched shared behaviour. **Do not push the commit.** Every push to a PR runs the full CI suite, and codex reviews the local branch, so it doesn't need the push. Keep each round's commit local and push them all once, after the loop ends (see "After the loop").
 
@@ -81,32 +103,39 @@ cd "<repo dir>" && codex exec resume <session-id> -m <model> -c model_reasoning_
 Write `$SP/verify-<n-1>.md` with one line per finding, using codex's own numbering:
 
 ```markdown
-Round <n-1> is one commit, `<sha>` (`git show <sha>`), on top of `<previous sha>`. Verify each fix and look for anything the fixes broke. Do not run the suite or the check: both pass (<results; "each new test fails with its fix reverted">).
+Round <n-1> is one commit, `<sha>` (`git show <sha>`), on top of `<previous sha>`. This is a verify round, not a second review: read that commit, check each fix, and look for anything it broke. Do not go over the rest of the branch again. Do not run the suite or the check: both pass (<results; "each new test fails with its fix reverted">).
 
-1. <P1 short name> — fixed: <what changed, in which function; the test's name>.
+1. <P1 short name> — fixed: <the invariant now held, where; the test's name>.
 2. <P2 short name> — not changed, pushing back: <reason>.
-3. <P2 short name> — recorded as tech debt in <where>: <why it is a design change>.
-4. <P2 short name> — contract fixed: <the new wording, in a sentence>.
+3. <P2 short name> — recorded as a known limitation in <where>, not fixed: <the trigger, why it is rare and mild>.
+4. <P2 short name> — recorded as tech debt in <where>: <why it is a design change>.
+5. <P2 short name> — contract fixed: <the new wording, in a sentence>.
 
-Answer per item VERIFIED / NOT FIXED (with why), whether you accept the push-backs on <items>, then any NEW findings in the same format (severity, file:line, scenario, fix). Keep to real bugs or broken promises; skip nits. End with a one-line verdict.
+Answer per item VERIFIED / NOT FIXED (with why), and whether you accept the push-backs and the recorded items on <items>. Then NEW findings, only of two kinds: something this commit broke, or a P1 by the severity rules above that the first review missed. Give each in the same format (severity, file:line, trigger, how often, outcome, fix). Do not raise a new P2 or P3 that this commit did not cause. If there is none, say "none". End with a one-line verdict.
 ```
 
 - **Always ask for "anything the fixes broke".** Fixes caused new findings in past runs. For example, a retry fix kept an instance alive and so blocked the cold-start recovery path.
-- **Narrow the ask as rounds go on.** From round 3, ask for "only NEW P1/P2 findings in this branch's code, not pre-existing behaviour elsewhere, or 'none'". Otherwise each round turns up fresh P3s.
-- Then triage, fix and commit as above, and loop.
+- **Keep every verify round this narrow, from the first one.** A verify round that is free to review the branch again finds fresh P2s and P3s each time and never ends.
+- Then triage, fix and commit as above, and decide whether another round is needed.
 
 ## When to stop
 
-Stop when any of these happens:
+After each verify round, ask one question: **did it raise a new P1, or leave a P1 not fixed?**
 
-- **Codex verifies every fix and reports no new P1/P2** (for example, "Ready to ship"). You're done.
-- **Only nits are left, or findings swing back and forth** between rounds. Stop and give your reasons.
-- **The round limit is reached** (default: 6 verify rounds). Stop and ask the user whether to continue. List what is still open and how serious each item is.
-- **A finding needs a decision only the user can make**, such as changing an owner's decision or the scope. Ask the user. If the rest of the loop doesn't depend on that finding, keep going.
+- **No: the loop is over.** Triage what the round did raise one last time: fix what is small, record the rest. Run another verify round only if those last fixes were more than small. Do this even when codex's verdict asks for more: its verdict counts P2s, and yours counts whether anything serious is left.
+- **Yes: fix it and run one more round.**
+
+Stop early, whatever the answer, when any of these happens:
+
+- **The same area comes back a third time.** Three rounds on one mechanism (a cache rule, a retry, a race) means the design is the problem, not the fix. Stop fixing, record it as tech debt with the scenarios found, and tell the user.
+- **A fix caused the finding it is now fixing.** One round to repair your own regression is normal. If that repair is questioned too, revert to the simpler version and record the original case as a known limitation.
+- **Findings swing back and forth** between rounds, or only nits are left. Stop and give your reasons.
+- **A finding needs a decision only the user can make**, such as changing an owner's decision, the scope, or a design change for a P1. Ask the user. If the rest of the loop doesn't depend on that finding, keep going.
+- **The round limit is reached** (default: 6 verify rounds). It should be rare. Stop and ask the user whether to continue. List what is still open, how serious each item is, and why the loop did not end earlier.
 
 ## After the loop: push once
 
-Push only when the loop is over: codex has signed off, or you stopped and the user doesn't want more rounds. Then push all the rounds' commits in one push, so CI runs once instead of once per round. Push only if the branch already tracks a remote or the user said to.
+Push only when the loop is over by "When to stop": a round left nothing serious, whether or not codex's own verdict signed off, or you stopped and the user doesn't want more rounds. Then push all the rounds' commits in one push, so CI runs once instead of once per round. Push only if the branch already tracks a remote or the user said to.
 
 While you wait for the user's answer at the round limit or on a decision only they can make, don't push: the loop isn't over. Push mid-loop only if the user asks for it.
 
@@ -114,10 +143,11 @@ While you wait for the user's answer at the round limit or on a decision only th
 
 Give the user, and the PR description if one exists:
 
-- **Rounds:** how many, with findings per round, and codex's final verdict quoted.
+- **Rounds:** how many, with findings per round by severity (new, and not fixed from the round before), which stop rule ended the loop, and codex's final verdict quoted.
 - **Fixed:** each item, plus the commit sha for each round.
 - **Push:** whether the commits were pushed, and to which branch. If not, say why.
 - **Pushed back on:** each item, and whether codex accepted.
+- **Recorded as a known limitation, not fixed:** each rare or mild item, its trigger, and where it is recorded.
 - **Recorded as tech debt:** each item, and where it is recorded.
 - **Not verified:** behaviour no local test can show, such as a runtime's real semantics or an external service. Codex often cites documentation for those, so say it was cited, not tested.
 
