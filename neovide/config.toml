@@ -1,0 +1,9 @@
+[font]
+size = 17
+normal = [{ family = "Iosevka", style = "Light" }, { family = "Symbols Nerd Font", style = "Normal" }]
+bold = [{ family = "Iosevka", style = "Normal" }, { family = "Symbols Nerd Font", style = "Normal" }]
+italic = [{ family = "Iosevka", style = "Light Italic" }, { family = "Symbols Nerd Font", style = "Normal" }]
+bold_italic = [{ family = "Iosevka", style = "Italic" }, { family = "Symbols Nerd Font", style = "Normal" }]
+
+[font.features]
+Iosevka = ["+ss12", "-calt"]

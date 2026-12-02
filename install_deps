@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Install the tools listed under "Tools the configs expect" in README.md."""
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+LOCAL = Path.home() / ".local"
+BIN = LOCAL / "bin"
+CARGO = Path.home() / ".cargo"
+CURL = ["curl", "--fail", "--silent", "--show-error", "--location",
+        "--proto", "=https", "--retry", "2"]
+CRATES = {"starship": "starship", "fd": "fd-find", "bat": "bat", "eza": "eza",
+          "rg": "ripgrep", "zoxide": "zoxide", "uv": "uv"}
+
+
+def run(*args, **kwargs):
+    subprocess.run(args, check=True, **kwargs)
+
+
+def output(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def works(*args):
+    return bool(shutil.which(args[0])) and subprocess.run(
+        args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    ).returncode == 0
+
+
+def download(url, name, sha256=None):
+    path = Path.cwd() / name
+    print(f"Downloading {url}", flush=True)
+    run(*CURL, "--output", path, url)
+    if sha256:
+        digest = hashlib.sha256()
+        with path.open("rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != sha256:
+            raise ValueError(f"SHA-256 mismatch for {name}")
+    return path
+
+
+def release(repo):
+    return json.loads(output(*CURL, f"https://api.github.com/repos/{repo}/releases/latest"))
+
+
+def asset(info, name):
+    for item in info["assets"]:
+        if item["name"] == name:
+            digest = item.get("digest") or ""
+            return download(item["browser_download_url"], name,
+                            digest[7:] if digest.startswith("sha256:") else None)
+    raise ValueError(f"{info['html_url']} has no {name}")
+
+
+def brew(package, cask=False):
+    run("brew", "install", *(["--cask"] if cask else []), package)
+
+
+def system_bundle(archive, destination):
+    # Linux only. Stage beside the destination so publication is a rename.
+    # GNU mv keeps a numbered backup if an older tree already occupies the path.
+    parent = destination.parent
+    admin = [] if os.access(parent, os.W_OK) else ["sudo"]
+    run(*admin, "mkdir", "-p", parent)
+    stage = Path(output(*admin, "mktemp", "-d", parent / ".dotfiles-XXXXXXXX"))
+    try:
+        run(*admin, "tar", "--no-same-owner", "-xf", archive, "-C", stage)
+        run(*admin, "mv", "-T", "--backup=numbered", stage / destination.name, destination)
+    finally:
+        run(*admin, "rm", "-rf", "--", stage)
+
+
+def linux_go(arch):
+    releases = json.loads(output(*CURL, "https://go.dev/dl/?mode=json"))
+    stable = next(item for item in releases if item["stable"])
+    name = f"{stable['version']}.linux-{arch}.tar.gz"
+    for item in stable["files"]:
+        if item["filename"] == name:
+            archive = download(f"https://go.dev/dl/{name}", name, item["sha256"])
+            system_bundle(archive, Path("/usr/local/go"))
+            return
+    raise ValueError(f"No Go release for linux-{arch}")
+
+
+def build(archive, directory, *options):
+    run("tar", "-xf", archive)
+    run("./configure", f"--prefix={LOCAL}", *options, cwd=directory)
+    run("make", cwd=directory)
+    run("make", "install", cwd=directory)
+
+
+def linux_git():
+    base = "https://www.kernel.org/pub/software/scm/git"
+    # The checksum index includes old releases and release candidates.
+    matches = re.findall(r"^([0-9a-f]{64})\s+git-(\d+\.\d+\.\d+)\.tar\.xz$",
+                         output(*CURL, f"{base}/sha256sums.asc"), re.M)
+    checksum, version = max(matches, key=lambda m: tuple(map(int, m[1].split("."))))
+    name = f"git-{version}.tar.xz"
+    build(download(f"{base}/{name}", name, checksum), f"git-{version}", "--with-curl")
+
+
+def linux_shell_tools(arch, installing):
+    if not shutil.which("zsh") and installing("zsh"):
+        base = "https://www.zsh.org/pub"
+        sums = output(*CURL, f"{base}/SHA256SUM")
+        match = re.search(r"^([0-9a-f]{64})\s+(zsh-[\d.]+)\.tar\.xz$", sums, re.M)
+        if not match:
+            raise ValueError("No zsh source release in SHA256SUM")
+        checksum, directory = match.groups()
+        name = directory + ".tar.xz"
+        build(download(f"{base}/{name}", name, checksum), directory)
+    if not shutil.which("tmux") and installing("tmux"):
+        info = release("tmux/tmux")
+        directory = "tmux-" + info["tag_name"]
+        build(asset(info, directory + ".tar.gz"), directory)
+    if not works("fzf", "--zsh") and installing("fzf"):
+        run("git", "clone", "--depth", "1", "https://github.com/junegunn/fzf.git", "fzf")
+        run("bash", "fzf/install", "--bin")
+        run("install", "-m", "755", "fzf/bin/fzf", BIN / "fzf")
+    if not shutil.which("jq") and installing("jq"):
+        jq_arch = "armhf" if arch == "armv6l" else arch
+        binary = asset(release("jqlang/jq"), f"jq-linux-{jq_arch}")
+        run("install", "-m", "755", binary, BIN / "jq")
+    if not shutil.which("gh") and installing("gh"):
+        info = release("cli/cli")
+        version = info["tag_name"].lstrip("v")
+        gh_arch = "armv6" if arch == "armv6l" else arch
+        directory = f"gh_{version}_linux_{gh_arch}"
+        run("tar", "-xf", asset(info, directory + ".tar.gz"), directory + "/bin/gh")
+        run("install", "-m", "755", directory + "/bin/gh", BIN / "gh")
+
+
+def nvim_ready(minor):
+    if not works("nvim", "--version"):
+        return False
+    version = re.match(r"NVIM v(\d+)\.(\d+)", output("nvim", "--version"))
+    return version and tuple(map(int, version.groups())) >= (0, minor)
+
+
+def linux_nvim(arch):
+    info = release("neovim/neovim")
+    if arch == "armv6l":
+        run("git", "clone", "--depth", "1", "--branch", info["tag_name"],
+            "https://github.com/neovim/neovim.git", "neovim")
+        run("make", "CMAKE_BUILD_TYPE=Release", f"CMAKE_INSTALL_PREFIX={LOCAL}", cwd="neovim")
+        run("cmake", "--install", "build", cwd="neovim")
+    else:
+        directory = "nvim-linux-" + ("x86_64" if arch == "amd64" else "arm64")
+        system_bundle(asset(info, directory + ".tar.gz"), Path("/opt") / directory)
+
+
+def fonts(mac, installing):
+    families = [("Iosevka", "font-iosevka"), ("Symbols Nerd Font", "font-symbols-only-nerd-font")]
+    for family, cask in families:
+        if shutil.which("fc-list") and output("fc-list", f":family={family}"):
+            continue
+        if mac:
+            if not works("brew", "list", "--cask", cask) and installing(family):
+                brew(cask, cask=True)
+            continue
+        fontdir = Path(os.environ.get("XDG_DATA_HOME") or LOCAL / "share") / "fonts" / cask
+        if fontdir.is_dir() or not installing(family):
+            continue
+        # Rename the complete directory into place; interrupted extracts are retryable.
+        fontdir.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=fontdir.parent) as stage:
+            tree = Path(stage) / cask
+            tree.mkdir()
+            if family == "Iosevka":
+                info = release("be5invis/Iosevka")
+                name = f"PkgTTC-Iosevka-{info['tag_name'].lstrip('v')}.zip"
+                run("unzip", "-q", asset(info, name), "-d", tree)
+            else:
+                name = "NerdFontsSymbolsOnly.tar.xz"
+                run("tar", "-xf", asset(release("ryanoasis/nerd-fonts"), name), "-C", tree)
+            tree.rename(fontdir)
+        if shutil.which("fc-cache"):
+            run("fc-cache", fontdir)
+
+
+def install(with_neovide, dry_run=False):
+    planned = []
+
+    def installing(name):
+        if dry_run:
+            planned.append(name)
+        return not dry_run
+
+    system = platform.system()
+    if system not in ("Darwin", "Linux"):
+        raise ValueError(f"Unsupported OS: {system}")
+    mac = system == "Darwin"
+    arch = platform.machine()
+    if not mac:
+        if arch in ("aarch64", "arm64") and struct.calcsize("P") == 8:
+            arch = "arm64"
+        elif arch.startswith("arm") or arch == "aarch64":
+            arch = "armv6l"
+        elif arch == "x86_64" and struct.calcsize("P") == 8:
+            arch = "amd64"
+        else:
+            raise ValueError(f"Unsupported Linux architecture: {arch}")
+
+    # Include these paths even before setup_zsh or the toolchains have run.
+    paths = ["/opt/nvim-linux-x86_64/bin", "/opt/nvim-linux-arm64/bin", BIN,
+             os.environ["PATH"], CARGO / "bin", Path.home() / "go/bin", "/usr/local/go/bin"]
+    if mac:
+        paths[:0] = ["/opt/homebrew/bin", "/usr/local/bin"]
+    os.environ["PATH"] = os.pathsep.join(map(str, paths))
+    if not dry_run:
+        BIN.mkdir(parents=True, exist_ok=True)
+
+    if not shutil.which("rustup") and installing("rustup"):
+        installer = download("https://sh.rustup.rs", "installer.sh")
+        run("sh", installer, "-y", "--profile", "minimal", "--no-modify-path",
+            env=dict(os.environ, CARGO_HOME=str(CARGO)))
+    if not works("rustup", "which", "cargo") and installing("stable Rust toolchain"):
+        run("rustup", "default", "stable")
+    if not works("go", "version") and installing("Go"):
+        if mac:
+            brew("go")
+        else:
+            linux_go(arch)
+        run("go", "version")
+
+    if not shutil.which("git") and installing("git"):
+        if mac:
+            brew("git")
+        else:
+            linux_git()
+
+    crates = [crate for cmd, crate in CRATES.items() if not shutil.which(cmd)]
+    build_neovide = with_neovide and not shutil.which("neovide")
+    if build_neovide:
+        crates.append("neovide")
+    if crates:
+        if mac:
+            for cmd, formula in (("cmake", "cmake"), ("pkg-config", "pkgconf")):
+                if not shutil.which(cmd) and installing(formula):
+                    brew(formula)
+        if installing("stable Rust toolchain"):
+            run("rustup", "toolchain", "install", "stable", "--profile", "minimal")
+        for crate in crates:
+            if installing(crate):
+                run("rustup", "run", "stable", "cargo", "install", "--locked", "--root", CARGO, crate)
+
+    minor = 12 if with_neovide else 11
+    if mac:
+        for cmd in ("zsh", "tmux", "jq", "gh"):
+            if not shutil.which(cmd) and installing(cmd):
+                brew(cmd)
+        if not works("fzf", "--zsh") and installing("fzf"):
+            brew("fzf")
+        if not nvim_ready(minor) and installing("Neovim"):
+            brew("neovim")
+        for cmd in ("kitty", "codex"):
+            if not shutil.which(cmd) and installing(cmd):
+                brew(cmd, cask=True)
+    else:
+        linux_shell_tools(arch, installing)
+        if not nvim_ready(minor) and installing("Neovim"):
+            linux_nvim(arch)
+        if arch != "armv6l":
+            if not shutil.which("kitty") and installing("kitty"):
+                installer = download("https://sw.kovidgoyal.net/kitty/installer.sh", "installer.sh")
+                run("sh", installer, "launch=n")
+                for cmd in ("kitty", "kitten"):
+                    run("ln", "-sfn", LOCAL / "kitty.app/bin" / cmd, BIN / cmd)
+            if not shutil.which("codex") and installing("codex"):
+                installer = download("https://chatgpt.com/codex/install.sh", "installer.sh")
+                run("sh", installer, env=dict(os.environ, CODEX_INSTALL_DIR=str(BIN),
+                                               CODEX_NON_INTERACTIVE="true"))
+
+    fonts(mac, installing)
+
+    if dry_run:
+        if planned:
+            print("Would install or update:")
+            for name in dict.fromkeys(planned):
+                print(f"  {name}")
+        else:
+            print("No installations planned.")
+        if arch == "armv6l":
+            for cmd in ("kitty", "codex"):
+                if not shutil.which(cmd):
+                    print(f"{cmd} is unavailable from upstream for 32-bit ARM.")
+        return
+
+    required = [*CRATES, "rustup", "go", "git", "zsh", "fzf", "tmux", "jq", "gh", "kitty", "codex"]
+    if with_neovide:
+        required.append("neovide")
+    missing = [cmd for cmd in required if not shutil.which(cmd)]
+    if missing:
+        raise ValueError("Missing from PATH: " + ", ".join(missing) +
+                         (" (upstream kitty and Codex binaries require 64-bit Linux)" if arch == "armv6l" else ""))
+    if not nvim_ready(minor) or not works("fzf", "--zsh"):
+        raise ValueError(f"Check PATH precedence: need Neovim 0.{minor}+ and fzf with --zsh")
+    print("Dependencies are ready.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--with-neovide", action="store_true", help="also install the optional Neovide GUI")
+    parser.add_argument("--dry-run", action="store_true", help="list planned installs without running them")
+    args = parser.parse_args()
+    try:
+        with tempfile.TemporaryDirectory(prefix="dotfiles-deps-") as work:
+            os.chdir(work)
+            if args.dry_run:
+                # Keep probe caches temporary and disable automatic toolchain downloads.
+                os.environ.update(XDG_CACHE_HOME=work, GOTOOLCHAIN="local", RUSTUP_AUTO_INSTALL="0",
+                                  HOMEBREW_NO_AUTO_UPDATE="1", NVIM_LOG_FILE=os.devnull)
+            install(args.with_neovide, dry_run=args.dry_run)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(f"install_deps: {error}")

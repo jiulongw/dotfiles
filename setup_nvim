@@ -6,3 +6,4 @@ DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
 source "$DIR/lib/setup.sh"
 
 link "$DIR/nvim" "$HOME/.config/nvim"
+link "$DIR/neovide/config.toml" "${XDG_CONFIG_HOME:-$HOME/.config}/neovide/config.toml"

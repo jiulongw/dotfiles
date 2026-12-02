@@ -9,7 +9,7 @@ scripts. It runs on macOS and Linux, including Raspberry Pi.
 | Path | What it configures |
 |---|---|
 | `zsh/` | zsh, split into modules, with a starship prompt |
-| `nvim/` | Neovim and Neovide |
+| `nvim/`, `neovide/` | Neovim and Neovide |
 | `kitty/` | kitty terminal |
 | `.tmux.conf`, `.tmux.conf.local` | tmux, using [Oh my tmux](https://github.com/gpakosz/.tmux) |
 | `tmux-256color.terminfo` | a fallback `tmux-256color` terminfo entry for systems that don't ship one |
@@ -19,14 +19,37 @@ scripts. It runs on macOS and Linux, including Raspberry Pi.
 
 ## Install
 
-Clone the repo anywhere and run the setup script for each tool you want. Each
+Clone the repo anywhere and run `./install_deps` to install the tools listed
+below. Preview what your machine needs with `./install_deps --dry-run`.
+Add `--with-neovide` to either command to include the optional GUI.
+Run the installer as your regular user. It starts with rustup and Go,
+then uses Cargo for the Rust tools and Homebrew for the remaining macOS tools.
+It reuses commands already on your PATH and checks the Neovim version and fzf's
+`--zsh` support.
+
+The installer needs Python 3.7+ and curl. On macOS it also needs Homebrew
+and the Xcode Command Line Tools. On Linux it uses upstream installers and
+release archives. Go goes in `/usr/local/go` and the 64-bit Neovim bundle in
+`/opt/nvim-linux-{x86_64,arm64}`. The installer uses sudo when those directories
+require it and keeps a numbered backup when replacing a bundle. Other commands
+go in `~/.cargo/bin` or `~/.local/bin`. All are on the repo's zsh PATH.
+
+Linux source builds need a C/C++ toolchain, make, CMake, pkg-config and the
+development headers for the programs being built. For example, tmux needs
+libevent, ncurses and yacc, and Git needs libcurl and zlib for HTTPS. Archive
+installs use tar, gzip, xz and unzip. The full binary set is available on
+x86-64 and ARM64 Linux with glibc, including 64-bit Raspberry Pi OS. On
+32-bit ARM the installer builds Neovim from source and reports kitty and
+Codex if their commands are missing.
+
+Run the setup script for each tool you want to configure. Each
 script symlinks part of the repo into place, so later edits in the repo take
 effect without reinstalling.
 
 | Script | Creates |
 |---|---|
 | `./setup_zsh` | `~/.config/zsh` → `zsh/`, and adds a `ZDOTDIR` setting to `~/.zshenv` |
-| `./setup_nvim` | `~/.config/nvim` → `nvim/` |
+| `./setup_nvim` | `~/.config/nvim` → `nvim/` and `${XDG_CONFIG_HOME:-~/.config}/neovide/config.toml` → `neovide/config.toml` |
 | `./setup_kitty` | `~/.config/kitty` → `kitty/` |
 | `./setup_tmux` | `~/.tmux.conf` and `~/.tmux.conf.local` |
 | `./setup_eri` | `~/.config/eri` → `eri/` |
@@ -53,9 +76,8 @@ entry, the fallback is less complete but would take priority over it.
   ripgrep, zoxide
 - Editor: Neovim 0.11 or later (and optionally Neovide)
 - Terminal: kitty, tmux
-- kitty uses Iosevka for text and `Symbols Nerd Font` for icons. On macOS,
+- kitty and Neovide use Iosevka for text and `Symbols Nerd Font` for icons. On macOS,
   install the icon font with `brew install --cask font-symbols-only-nerd-font`.
-- Neovide uses Iosevka Nerd Font Mono.
 - Scripts: [uv](https://docs.astral.sh/uv/) for `deploy-canvas` and the
   [Codex CLI](https://github.com/openai/codex) for the git helpers
 - Claude Code: jq for `setup_claude` and the status line, the GitHub CLI
@@ -116,11 +138,11 @@ goes without them.
   on save.
 - The leader key is `Space`. Keymaps are in `lua/keymap.lua`, and the LSP
   keymaps are in `after/plugin/lsp.lua`.
-- Neovide uses Iosevka Nerd Font Mono at 17pt.
+- Neovide's `neovide/config.toml` matches kitty's Iosevka faces, 17pt size and OpenType features.
 
 ## kitty
 
-- Iosevka at 16pt, with a slightly transparent, blurred background and the tab
+- Iosevka at 17pt, with a slightly transparent, blurred background and the tab
   bar at the top.
 - `symbol_map` selects the regular `Symbols Nerd Font` face. Its icons are
   typically about 1.5 characters wide, leaving a visible gap before the next

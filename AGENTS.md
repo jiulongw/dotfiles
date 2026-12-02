@@ -13,7 +13,7 @@ Each `setup_<tool>` script symlinks part of the repo into place:
 | Script | Creates |
 |---|---|
 | `setup_zsh` | `~/.config/zsh` → `zsh/`, plus a `ZDOTDIR` export appended to `~/.zshenv` (other content kept) |
-| `setup_nvim` | `~/.config/nvim` → `nvim/` |
+| `setup_nvim` | `~/.config/nvim` → `nvim/`, plus Neovide's `config.toml` in its XDG config directory |
 | `setup_kitty` | `~/.config/kitty` → `kitty/` |
 | `setup_eri` | `~/.config/eri` → `eri/` |
 | `setup_tmux` | `~/.tmux.conf` and `~/.tmux.conf.local` → the repo files |
@@ -46,7 +46,7 @@ There are no tests. These checks are useful:
 
 ## Neovim (`nvim/`)
 
-- `init.lua` loads `lua/config/lazy.lua` (bootstraps lazy.nvim and sets `<Space>` as leader), then `opt.lua` and `keymap.lua`. It loads `neovide.lua` only when running under Neovide.
+- `init.lua` loads `lua/config/lazy.lua` (bootstraps lazy.nvim and sets `<Space>` as leader), then `opt.lua` and `keymap.lua`. Neovide reads its GUI font settings from `neovide/config.toml`.
 - Plugin specs live in `lua/plugins/*.lua`. lazy imports every file there (`{ import = "plugins" }`), so a new spec file needs no registration.
 - LSP, completion and diagnostics are configured in `after/plugin/lsp.lua`, which runs after plugins load. It sets up mason and mason-lspconfig with a default handler, so any server installed through Mason gets nvim-cmp capabilities. It also defines buffer-local LSP keymaps on `LspAttach` and enables format-on-save for Go and Terraform only.
 - `lua/keymap.lua` calls `require("telescope.builtin")` at the top level, so telescope must keep loading at startup (it must not be lazy-loaded).
@@ -72,7 +72,7 @@ There are no tests. These checks are useful:
 
 ## Shared look
 
-kitty, Neovim/Neovide and starship all use Catppuccin Mocha and Iosevka Nerd Font Mono at 17pt. When changing the theme or font, keep all of them in sync.
+kitty, Neovim/Neovide and starship share the Catppuccin theme. kitty and Neovide use Iosevka at 17pt with Symbols Nerd Font for icons. Keep their font faces and OpenType features in sync.
 
 ## Commits
 
