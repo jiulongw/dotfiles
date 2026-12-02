@@ -30,10 +30,13 @@ checked out. Preserve primary, invoking, and locked worktrees. Keep the worktree
 if it has staged or unstaged changes or any non-ignored untracked files.
 Also inspect ignored files with `git ls-files --others --ignored --exclude-standard -z`
 from the worktree root. Ignored files inside directories named exactly .claude
-or node_modules at any depth are safe to delete with the worktree. Elsewhere,
-ignored files are safe to delete if they are generated, such as
-`packages/platform/src/routeTree.gen.ts`. If unsure, check the file header or
-the project's generator configuration. Keep the worktree if any remaining
+or node_modules at any depth are safe to delete with the worktree. Also allow
+ignored Cloudflare local state files under `.wrangler/state/` at any depth.
+For a custom persistence directory, allow them only if the project's local dev
+command or configuration confirms the directory is dedicated to Cloudflare
+local state. Other ignored files are safe to delete if they are generated,
+such as `packages/platform/src/routeTree.gen.ts`. If unsure, check the file header
+or the project's generator configuration. Keep the worktree if any remaining
 ignored file cannot be identified as generated. If all checks pass, remove
 the worktree with `git worktree remove`.
 If a worktree must be kept or removal fails, keep its branch. Never force worktree
