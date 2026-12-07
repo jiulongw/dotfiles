@@ -13,6 +13,25 @@ autoload -Uz down-line-or-beginning-search
 zle -N up-line-or-beginning-search
 zle -N down-line-or-beginning-search
 
+_zsh_command_editor() {
+  local editor=vi
+  if (( $+commands[nvim] )); then
+    editor=nvim
+  elif (( $+commands[vim] )); then
+    editor=vim
+  fi
+
+  if [[ -n $TMUX ]]; then
+    tmux display-popup -E -w 85% -h 60% -d "$PWD" "$editor" "$@"
+  elif [[ -n $KITTY_WINDOW_ID && -z $SSH_CONNECTION ]] && (( $+commands[kitten] )); then
+    kitten edit-in-kitty --type window --location after "$@"
+  else
+    command "$editor" "$@"
+  fi
+}
+
+ZVM_VI_EDITOR=_zsh_command_editor
+
 # zsh-vi-mode resets all bindings on init, so custom bindings
 # must be registered via this hook to survive.
 zvm_after_init() {
