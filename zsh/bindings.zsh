@@ -23,8 +23,6 @@ _zsh_command_editor() {
 
   if [[ -n $TMUX ]]; then
     tmux display-popup -E -w 85% -h 60% -d "$PWD" "$editor" "$@"
-  elif [[ -n $KITTY_WINDOW_ID && -z $SSH_CONNECTION ]] && (( $+commands[kitten] )); then
-    kitten edit-in-kitty --type window --location after "$@"
   else
     command "$editor" "$@"
   fi
