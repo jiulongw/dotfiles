@@ -1,7 +1,7 @@
 ---
 name: codex-review-loop
 description: Have OpenAI's codex CLI review the current branch against its base, then verify every finding, fix the ones worth fixing, push back on nits, record rare cases and design changes as debt, and have codex verify the fixes in the same codex session. The loop ends when no serious finding is new, usually after two or three verify rounds, with a hard stop at 6. Use when the user asks for a codex review, a "second opinion from codex", or to "run the codex review loop" on a branch or PR.
-argument-hint: "[model=gpt-6.2-astra] [effort=medium] [base=origin/main] [rounds=6] [extra context]"
+argument-hint: "[model=gpt-6.3-astra] [effort=medium] [base=origin/main] [rounds=6] [extra context]"
 ---
 
 # Codex review loop
@@ -23,7 +23,7 @@ So the rounds are not equal:
 
 | Setting | Default | Notes |
 |---|---|---|
-| model | `gpt-6.2-astra` | "Astra 6.2" means this model |
+| model | `gpt-6.3-astra` | "Astra 6.3" means this model |
 | effort | `medium` | passed as `-c model_reasoning_effort='"medium"'` |
 | base | the PR's base branch, else `origin/main` | run `git fetch origin` first so the base is current |
 | rounds | at most 6 verify rounds after the first review | a backstop, not a target: most loops should end after 2 or 3 (see "When to stop"). At the limit, stop and ask the user |

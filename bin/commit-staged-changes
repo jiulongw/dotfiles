@@ -17,7 +17,7 @@ else
   fi
 fi
 
-exec codex exec --model gpt-6.2-astra -c 'model_reasoning_effort="low"' \
+exec codex exec --model gpt-6.3-astra -c 'model_reasoning_effort="low"' \
   --approve-for-me --cd "$repo_root" - <<'PROMPT'
 Review the staged changes and read recent commit messages. Follow the
 repository's conventions for format and tone. Write a concise subject that

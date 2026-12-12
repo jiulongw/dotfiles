@@ -13,7 +13,7 @@ if (( branch_count < 2 )); then
   exit 0
 fi
 
-exec codex exec --model gpt-6.2-astra -c 'model_reasoning_effort="low"' \
+exec codex exec --model gpt-6.3-astra -c 'model_reasoning_effort="low"' \
   --approve-for-me --cd "$repo_root" - <<'PROMPT'
 Identify the repository's default branch. If you cannot determine it confidently, stop.
 Always keep the default branch, the branch checked out in the invoking worktree,
