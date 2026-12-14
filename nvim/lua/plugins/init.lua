@@ -1,9 +1,5 @@
 return {
   {
-    "nvim-lua/plenary.nvim",
-    branch = "master",
-  },
-  {
     "catppuccin/nvim",
     name = "catppuccin",
     priority = 1000,
@@ -27,8 +23,9 @@ return {
   },
   {
     "nvim-telescope/telescope.nvim",
+    cmd = "Telescope",
     dependencies = {
-      "nvim-lua/plenary.nvim",
+      { "nvim-lua/plenary.nvim", branch = "master" },
     },
     config = function()
       local telescope = require("telescope")
@@ -60,9 +57,13 @@ return {
     },
   },
   "mbbill/undotree",
-  "tpope/vim-fugitive",
   {
-    "Exafunction/windsurf.vim",
-    event = "BufEnter",
+    "tpope/vim-fugitive",
+    cmd = {
+      "G", "Git", "Gcd", "Glcd", "Ggrep", "Glgrep", "Gclog", "GcLog", "Gllog", "GlLog",
+      "Ge", "Gedit", "Gpedit", "Gsplit", "Gvsplit", "Gtabedit", "Gdrop", "Gr", "Gread",
+      "Gdiffsplit", "Ghdiffsplit", "Gvdiffsplit", "Gw", "Gwrite", "Gwq",
+      "GRemove", "GUnlink", "GDelete", "GMove", "GRename", "GBrowse",
+    },
   },
 }

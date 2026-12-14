@@ -48,8 +48,8 @@ There are no tests. These checks are useful:
 
 - `init.lua` loads `lua/config/lazy.lua` (bootstraps lazy.nvim and sets `<Space>` as leader), then `opt.lua` and `keymap.lua`. Neovide reads its GUI font settings from `neovide/config.toml`.
 - Plugin specs live in `lua/plugins/*.lua`. lazy imports every file there (`{ import = "plugins" }`), so a new spec file needs no registration.
-- LSP, completion and diagnostics are configured in `after/plugin/lsp.lua`, which runs after plugins load. It sets up mason and mason-lspconfig with a default handler, so any server installed through Mason gets nvim-cmp capabilities. It also defines buffer-local LSP keymaps on `LspAttach` and enables format-on-save for Go and Terraform only.
-- `lua/keymap.lua` calls `require("telescope.builtin")` at the top level, so telescope must keep loading at startup (it must not be lazy-loaded).
+- Neovim is configured for reading and reviewing code, with no automatic language servers or completion plugins.
+- Telescope, Plenary and Fugitive load on demand. Use command mappings or require modules inside callbacks in `lua/keymap.lua` to keep them off the startup path.
 
 ## kitty, tmux, Eri
 

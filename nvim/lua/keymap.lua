@@ -1,15 +1,11 @@
 -- Telescope
-do
-  local builtin = require("telescope.builtin")
-  vim.keymap.set("n", "<leader>ff", builtin.find_files, {})
-  vim.keymap.set("n", "<leader>fg", builtin.live_grep, {})
-  vim.keymap.set("n", "<leader>fb", builtin.buffers, {})
-  vim.keymap.set("n", "<leader>ft", builtin.git_files, {})
-
-  vim.keymap.set("n", "<leader>fw", function()
-    builtin.grep_string({ search = vim.fn.expand("<cword>") })
-  end)
-end
+vim.keymap.set("n", "<leader>ff", "<cmd>Telescope find_files<cr>", { desc = "Find files" })
+vim.keymap.set("n", "<leader>fg", "<cmd>Telescope live_grep<cr>", { desc = "Live grep" })
+vim.keymap.set("n", "<leader>fb", "<cmd>Telescope buffers<cr>", { desc = "Find buffers" })
+vim.keymap.set("n", "<leader>ft", "<cmd>Telescope git_files<cr>", { desc = "Find Git files" })
+vim.keymap.set("n", "<leader>fw", function()
+  require("telescope.builtin").grep_string({ search = vim.fn.expand("<cword>") })
+end, { desc = "Grep word under cursor" })
 
 
 vim.keymap.set("n", "-", vim.cmd.Ex)
@@ -57,4 +53,4 @@ vim.keymap.set("n", "<D-s>", ":w<CR>")
 
 -- Plugins
 vim.keymap.set("n", "<leader>u", vim.cmd.UndotreeToggle)
-vim.keymap.set("n", "<leader>gs", vim.cmd.Git)
+vim.keymap.set("n", "<leader>gs", "<cmd>Git<cr>", { desc = "Git status" })
